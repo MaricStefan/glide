@@ -22,7 +22,19 @@ program: no browser engine, nothing to install. It shares no code with Smooth, o
 
 ## Getting it
 
-Download `Glide.exe` from the [latest release](https://github.com/MaricStefan/glide/releases/latest) and start it. It is one file.
+Paste this into PowerShell. It installs Glide for you alone, adds it to the Start menu, and needs no administrator rights:
+
+```powershell
+irm https://raw.githubusercontent.com/MaricStefan/glide/main/install.ps1 | iex
+```
+
+The same line updates it later. To remove it:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/MaricStefan/glide/main/install.ps1))) -Uninstall
+```
+
+Or without installing: download `Glide.exe` from the [latest release](https://github.com/MaricStefan/glide/releases/latest) and start it. It is one file.
 It is not signed, so Windows may warn about it the first time: *More info*, then *Run anyway*.
 
 Made for Windows 11 on x64. Windows 10 with .NET Framework 4.8 should work too, but has not been tried.

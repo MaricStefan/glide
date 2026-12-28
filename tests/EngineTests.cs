@@ -66,6 +66,11 @@ static class EngineTests
         Is("not rates", Rates.Apply("<html>", money).ToString(), "False"); Is("untouched", eur.Factor.ToString(), "0");
         Is("rates", Rates.Apply("{\"result\":\"success\",\"time_last_update_unix\":1700000000,\"rates\":{\"EUR\":1,\"USD\":1.25,\"JPY\":160}}", money).ToString(), "True");
         Is("dollars to yen", New().Show(Unit.Convert(new Num(10m), usd, yen), 10), "1,280"); Is("no rate", dinar.Factor.ToString(), "0");
+        string latest = "{\"tag_name\": \"v1.2\", \"name\": \"Glide 1.2\", \"assets\": [{\"name\": \"Glide.exe\", \"digest\": \"sha256:" + new string('a', 64) + "\"}]}";
+        Release rel = Updates.Read(latest);
+        Is("release", rel.Name + " " + rel.Digest.Length, "1.2 64"); Is("newer", Updates.Newer(rel, new Version(1, 1, 0, 0)).ToString(), "True");
+        Is("the same is not newer", Updates.Newer(rel, new Version(1, 2, 0, 0)).ToString(), "False"); Is("older", Updates.Newer(rel, new Version(1, 10, 0, 0)).ToString(), "False");
+        Is("no program in it", (Updates.Read(latest.Replace("Glide.exe", "notes.txt")) == null).ToString(), "True"); Is("odd tag", (Updates.Read(latest.Replace("v1.2", "../x")) == null).ToString(), "True"); Is("no answer", (Updates.Read(null) == null).ToString(), "True");
         var fam = Family.All();
         Is("kWh to MJ", New().Show(Unit.Convert(new Num(1m), fam[8].Units[4], fam[8].Units[1])), "3,600"); Is("turn", New().Show(Unit.Convert(new Num(180m), fam[11].Units[0], fam[11].Units[1])), "3.14159265358979");
     }

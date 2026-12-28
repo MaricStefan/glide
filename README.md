@@ -37,7 +37,9 @@ Paste this into PowerShell. It installs Glide for you alone, adds it to the Star
 irm https://raw.githubusercontent.com/MaricStefan/glide/main/install.ps1 | iex
 ```
 
-The same line updates it later. To remove it:
+From 1.1 on, Glide looks once a day whether there is a newer version and then shows a button. Nothing is downloaded until you press it.
+Pressing it fetches the new Glide.exe from GitHub, checks it, and restarts Glide. The sun button has a switch that turns this off.
+The line above updates it too, also from 1.0. To remove Glide:
 
 ```powershell
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/MaricStefan/glide/main/install.ps1))) -Uninstall
@@ -61,12 +63,15 @@ This uses the C# compiler that is part of Windows, runs the tests and writes `bi
 - Graphs are of functions y = f(x), in radians: no equations such as x² + y² = 1, no inequalities, no sliders.
 - One number in memory, not a list. No gradians, and no degrees with minutes and seconds.
 
-## Exchange rates
+## What it uses the internet for
 
-[Rates By Exchange Rate API](https://www.exchangerate-api.com). Glide asks for them when Convert is open on Currency, about once a day, and
-keeps them for when there is no connection. That is the only time it uses the internet, and it sends nothing about you.
+- **Exchange rates**: [Rates By Exchange Rate API](https://www.exchangerate-api.com). Glide asks for them when Convert is open on Currency, about once a day, and
+keeps them for when there is no connection.
+- **Updates**: a question to GitHub about once a day, unless that is switched off.
 
-`src/Engine.cs` numbers and expressions · `src/Bits.cs` programmer mode · `src/World.cs` rates and dates · `src/Plot.cs` graph and bits · `src/Motion.cs` springs · `src/Look.cs` colours and wallpaper · `src/Parts.cs` keys,
+Nothing else, and it sends nothing about you or your sums.
+
+`src/Engine.cs` numbers and expressions · `src/Bits.cs` programmer mode · `src/World.cs` rates and dates · `src/Plot.cs` graph and bits · `src/Update.cs` updates · `src/Motion.cs` springs · `src/Look.cs` colours and wallpaper · `src/Parts.cs` keys,
 glass, moving text · `src/App.cs` the window. Settings are in `%LOCALAPPDATA%\Glide\settings.txt`.
 
 ## Licence

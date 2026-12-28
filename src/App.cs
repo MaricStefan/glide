@@ -46,7 +46,9 @@ namespace Glide
         readonly List<Key> memory = new List<Key>(), extra = new List<Key>(), bases = new List<Key>(), hex = new List<Key>(), curves = new List<Key>(), drops = new List<Key>(), weekdays = new List<Key>(), dayKeys = new List<Key>(), turns = new List<Key>(), themes = new List<Key>(), shades = new List<Key>();
         readonly Pill tabWell, tabPill, familyPill, fromPill, toPill, basePill, endPill, dayPill, themePill, shadeWell, shadePill, fromBar, toBar;
         readonly Plot plot = new Plot(); readonly Board board = new Board();
-        readonly Key swap, title, logTitle, logClear, logEmpty, logKey, themeKey, pinKey, minKey, closeKey, angle, second, variable, hyper, sizeKey, fromDay, toDay, month, today, themeTitle;
+        readonly Key swap, title, logTitle, logClear, logEmpty, logKey, themeKey, pinKey, minKey, closeKey, angle, second, variable, hyper, sizeKey, fromDay, toDay, month, today, themeTitle, notice, updateKey;
+        Release newer; bool checks = true, updating, again;
+        static string Exe { get { return Assembly.GetExecutingAssembly().Location; } }
         readonly Line above, main, below;
         readonly Family[] all = Family.All(); int family, fromTop, toTop; bool inverse, hyperbolic, other, copied;
         DateTime from = DateTime.Today, to = DateTime.Today, page = DateTime.Today; bool pickTo = true;
@@ -136,8 +138,11 @@ namespace Glide
             swap = Add(Kind.Icon, "\uE8AB", "Swap units", null, Swap);
 
             logKey = Add(Kind.Icon, "\uE81C", "History", null, () => SetLog(!LogOpen)); logKey.ToolTip = "History (Ctrl+H)";
-            themeKey = Add(Kind.Icon, "\uE793", "Themes", null, () => SetThemes(!ThemesOpen)); themeKey.ToolTip = "Themes (Ctrl+L for light or dark)";
-            themeTitle = Add(Kind.Label, "Theme", "Theme", null, null);
+            themeKey = Add(Kind.Icon, "\uE793", "Settings", null, () => SetThemes(!ThemesOpen)); themeKey.ToolTip = "Themes and updates (Ctrl+L for light or dark)";
+            themeTitle = Add(Kind.Label, "Settings", "Settings", null, null);
+            notice = Add(Kind.Notice, "", "", null, Update);
+            updateKey = Add(Kind.Base, "Check for updates", "", null, () => { checks = !checks; if (checks) LookForUpdate(); else if (!updating) newer = null; Arrange(false); });
+            updateKey.ToolTip = "Asks GitHub once a day. This is Glide " + Assembly.GetExecutingAssembly().GetName().Version.ToString(2);
             string[] shade = { "Light", "Dark", "Windows" };
             for (int i = 0; i < 3; i++) { int n = i; shades.Add(Add(Kind.Tab, shade[i], n == 2 ? "Light or dark as Windows" : shade[i], null, () => SetShade(n == 0 ? 1 : n == 1 ? 0 : (int?)null))); }
             shades[2].ToolTip = "Light or dark, whichever Windows is";
@@ -165,9 +170,12 @@ namespace Glide
             Look.Light.Set((themeChoice ?? (Look.WindowsIsLight() ? 1 : 0)));
             SystemEvents.UserPreferenceChanged += Preferences;
             Closing += (a, b) => SaveSettings();   // later the window no longer knows where it was
-            Closed += (a, b) => SystemEvents.UserPreferenceChanged -= Preferences;
+            Closed += (a, b) => { SystemEvents.UserPreferenceChanged -= Preferences; if (again) try { Process.Start(Exe); } catch (System.ComponentModel.Win32Exception) { } };
             LocationChanged += (a, b) => Behind();
-            Loaded += (a, b) => { Behind(); Appear(); if (Mode == Converter) Money(); };
+            Loaded += (a, b) => { Behind(); Appear(); if (Mode == Converter) Money(); if (Remember) { Updates.Tidy(Exe); LookForUpdate(); } };
+            var hourly = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromHours(1) };      // for a window that stays open for days
+            hourly.Tick += (a, b) => { if (Remember) LookForUpdate(); };
+            hourly.Start();
             MouseLeftButtonDown += Drag;
             PreviewKeyDown += Keys; TextInput += Typed;
             PreviewMouseWheel += (a, b) => { if (LogOpen && b.GetPosition(this).X > PadX + PadW - 8) { ScrollTo(scroll.Target - b.Delta * 0.6); b.Handled = true; } else Wheel(b); };
@@ -376,6 +384,23 @@ namespace Glide
             Arrange(false); Refresh();
         }
         public void SetLog(bool open) { if (LogOpen == open) return; LogOpen = open; logKey.On = open; if (open) { ThemesOpen = false; themeKey.On = false; } Arrange(false); FillLog(); }
+        public void LookForUpdate()
+        {
+            if (!checks || updating || again) return;
+            Updates.Look(r => Dispatcher.BeginInvoke(new Action(() => { if (!checks || updating) return; newer = r; Arrange(false); })));
+        }
+        /// <summary>The button was pressed. The new Glide starts once this one has closed and written its settings.</summary>
+        void Update()
+        {
+            if (newer == null || updating) return;
+            updating = true; Arrange(false);
+            Updates.Install(newer, Exe, wrong => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                updating = false;
+                if (wrong == null) { again = true; Leave(); return; }
+                Arrange(false); below.Set(wrong); main.Shake();
+            })));
+        }
         public void SetThemes(bool open)
         {
             if (ThemesOpen == open) return;
@@ -547,13 +572,16 @@ namespace Glide
             PlaceEnd(conv, toPill, toBar, fam.To - toTop, toTop, fam.Units.Length, sx + half + 10, uy, half, uh);
 
             double room = (Mode == 1 ? PadW + Side : PadW) - 44;
-            foreach (Line n in new[] { above, main, below }) n.Resize(PadX + PadW - 22, room, first);
+            foreach (Line n in new[] { above, main, below }) n.Resize(PadX + PadW - 22, n == above && newer != null ? PadW - 44 - 130 : room, first);
+            if (newer != null) { notice.Label = updating ? "Updating…" : "Update to " + newer.Name; notice.ToolTip = "Downloads Glide " + newer.Name + " from GitHub and restarts"; notice.Off = updating; AutomationProperties.SetName(notice, notice.Label); notice.Put(new Rect(PadX + In, PadY + 56, 122, 26), 0.1); } else notice.Hide();
 
             double lx = PadX + PadW;
             if (LogOpen) { logTitle.Put(new Rect(lx + 6, PadY + 14, 90, 32), 0.05); logClear.Put(new Rect(r - In - 86, PadY + 16, 28, 28), 0.05); } else { logTitle.Hide(); logClear.Hide(); }
             double tw = Log - In - 2;
             if (ThemesOpen) { themeTitle.Put(new Rect(lx + 6, PadY + 14, 90, 32), 0.05); shadeWell.Put(new Rect(lx, PadY + 56, tw, 34), 0.04); shadePill.Put(new Rect(lx + 3 + (themeChoice == 1 ? 0 : themeChoice == 0 ? 1 : 2) * (tw - 6) / 3, PadY + 59, (tw - 6) / 3, 28), 0.05); themePill.Put(new Rect(lx, PadY + 104 + Look.Theme * 44, tw, 40), 0.05); }
             else { themeTitle.Hide(); shadeWell.Hide(); shadePill.Hide(); themePill.Hide(); }
+            updateKey.Sub = checks ? "On" : "Off"; AutomationProperties.SetName(updateKey, "Check for updates, " + (checks ? "on" : "off"));
+            if (ThemesOpen) updateKey.Put(new Rect(lx, PadY + 104 + themes.Count * 44 + 14, tw, 40), 0.2); else updateKey.Hide();
             for (int i = 0; i < 3; i++) if (ThemesOpen) { shades[i].Put(new Rect(lx + 3 + i * (tw - 6) / 3, PadY + 59, (tw - 6) / 3, 28), 0.05); shades[i].On = i == (themeChoice == 1 ? 0 : themeChoice == 0 ? 1 : 2); } else shades[i].Hide();
             for (int i = 0; i < themes.Count; i++) if (ThemesOpen) { themes[i].Put(new Rect(lx, PadY + 104 + i * 44, tw, 40), 0.05 + 0.02 * i); themes[i].On = i == Look.Theme; } else themes[i].Hide();
             Clock.Wake(this);
@@ -826,6 +854,7 @@ namespace Glide
                     if (kv[0] == "pad" && v + PadX > SystemParameters.VirtualScreenLeft - 50 && v + PadX + 100 < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth) Left = v;
                     if (kv[0] == "top" && v + PadY > SystemParameters.VirtualScreenTop - 20 && v + PadY + 100 < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight) Top = v;
                     if (kv[0] == "light") themeChoice = v > 0.5 ? 1 : 0;
+                    if (kv[0] == "updates") checks = v > 0.5;
                     if (kv[0] == "colours") Look.Theme = (int)Math.Max(0, Math.Min(Look.Themes.Length - 1, v));
                     if (kv[0] == "mode") Mode = (int)Math.Max(0, Math.Min(5, v));
                 }
@@ -840,7 +869,7 @@ namespace Glide
                 Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile));
                 Rect b = RestoreBounds;
                 var inv = CultureInfo.InvariantCulture;
-                var lines = new List<string> { "mode=" + Mode, "colours=" + Look.Theme };
+                var lines = new List<string> { "mode=" + Mode, "colours=" + Look.Theme, "updates=" + (checks ? 1 : 0) };
                 if (!b.IsEmpty) { lines.Add("pad=" + (b.Left + PadX).ToString(inv)); lines.Add("top=" + b.Top.ToString(inv)); }
                 if (themeChoice != null) lines.Add("light=" + themeChoice);
                 File.WriteAllLines(SettingsFile, lines);
@@ -857,6 +886,7 @@ namespace Glide
             var app = new Application();
             var w = new Shell();
 #if DEV
+            if (args.Length == 2 && args[0] == "--update") Shots.Update(w, args[1]);
             if (args.Length == 2 && args[0] == "--check") Shots.Check(w, args[1]);
             if (args.Length == 2 && args[0] == "--time") Shots.Time(w, args[1]);
             if (args.Length >= 2 && args[0] == "--shots") { if (args.Length > 2) { Look.Theme = 0; Look.LoadWallpaper(args[2]); } Shots.Plan(w, args[1]); }

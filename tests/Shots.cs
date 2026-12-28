@@ -71,6 +71,22 @@ namespace Glide
             };
             w.Loaded += (a, b) => t.Start();
         }
+        /// <summary>Looks for an update on another server, takes a picture of the button, and presses it.</summary>
+        public static void Update(Shell w, string server)
+        {
+            w.Remember = false; w.Mode = 0; Updates.Api = server + "/latest.json"; Updates.Files = server + "/";
+            string at = AppDomain.CurrentDomain.BaseDirectory;
+            var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) }; int n = 0;
+            t.Tick += (a, b) =>
+            {
+                if (n++ == 0) { w.SetThemes(true); w.LookForUpdate(); return; }
+                Save(w, Path.Combine(at, "update-" + n + ".png"));
+                if (n == 2) foreach (UIElement u in ((System.Windows.Controls.Canvas)((System.Windows.Controls.Canvas)w.Content).Children[1]).Children)
+                    if (u is Key && ((Key)u).Kind == Kind.Notice && ((Key)u).Place.Shown) u.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                if (n == 4) w.Close();
+            };
+            w.Loaded += (a, b) => t.Start();
+        }
         /// <summary>Uses the window through the events a mouse and a keyboard cause, and writes down what is not as it should be.</summary>
         public static void Check(Shell w, string file)
         {
@@ -100,7 +116,7 @@ namespace Glide
                     w.SetMode(Shell.Dates); type("30"); string to = DateTime.Today.AddDays(30).ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture); key("To " + to);
                     click("From " + DateTime.Today.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)); click("Next month"); click("Month before"); click("Today"); eq("days between", line(1), "30"); type("9999999999"); eq("too far", line(2), "Too far away");
                     w.SetMode(Shell.Converter); click("Pressure"); click("Clear"); type("1"); eq("bar", line(2), "= 14.50377377 psi"); click("Swap units"); eq("swapped", line(0), "psi → bar");
-                    w.SetMode(Shell.Basic); click("Themes"); click("Sunset"); eq("theme", Look.Theme.ToString(), "5"); click("Light"); eq("light", Look.Light.Target.ToString(), "1"); click("Light or dark as Windows"); eq("as Windows", Look.Light.Target.ToString(), Look.WindowsIsLight() ? "1" : "0"); click("Windows accent"); click("Wallpaper"); click("History"); eq("one panel at a time", w.ThemesOpen + " " + w.LogOpen, "False True");
+                    w.SetMode(Shell.Basic); click("Settings"); click("Check for updates, on"); click("Check for updates, off"); key("Check for updates, on"); click("Sunset"); eq("theme", Look.Theme.ToString(), "5"); click("Light"); eq("light", Look.Light.Target.ToString(), "1"); click("Light or dark as Windows"); eq("as Windows", Look.Light.Target.ToString(), Look.WindowsIsLight() ? "1" : "0"); click("Windows accent"); click("Wallpaper"); click("History"); eq("one panel at a time", w.ThemesOpen + " " + w.LogOpen, "False True");
                     eq("sums are still there", line(1).Length > 0 ? "yes" : "no", "yes");
                 }
                 catch (Exception e) { bad.Add(e.ToString()); }

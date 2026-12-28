@@ -134,7 +134,7 @@ namespace Glide
         }
     }
 
-    public enum Kind { Digit, Tool, Operator, Main, Icon, Tab, Choice, Row, Label, Small, Base }
+    public enum Kind { Digit, Tool, Operator, Main, Icon, Tab, Choice, Row, Label, Small, Base, Notice }
 
     /// <summary>A button that gives way when pressed, hops back, and lights up from the point that was touched.</summary>
     public class Key : Button, IMoves
@@ -222,7 +222,7 @@ namespace Glide
                 case Kind.Digit: case Kind.Row: fill = Look.Mix(Look.Tile, Look.TileOver, over.X); break;
                 case Kind.Tool: fill = Look.Mix(Look.Mix(Look.Well, Look.TileOver, over.X), Look.Accent, lit.X); ink = Look.Mix(ink, Look.OnAccent, lit.X); break;
                 case Kind.Operator: fill = Look.Mix(Look.AccentTile, Look.AccentTileOver, over.X); break;
-                case Kind.Main: fill = Look.Mix(Look.Accent, Color.FromRgb(255, 255, 255), 0.14 * over.X); ink = Look.OnAccent; break;
+                case Kind.Main: case Kind.Notice: fill = Look.Mix(Look.Accent, Color.FromRgb(255, 255, 255), 0.14 * over.X); ink = Look.OnAccent; break;
                 case Kind.Choice: case Kind.Base: fill = Look.Fade(Look.TileOver, over.X * 0.6 * (1 - lit.X)); ink = Look.Mix(ink, Look.OnAccent, lit.X); break;
                 case Kind.Tab: fill = Look.Fade(Look.Tile, 0); ink = Look.Mix(Look.Soft, Look.Ink, Math.Max(over.X, lit.X)); break;
                 default: fill = Look.Fade(Look.TileOver, over.X); ink = Look.Mix(Look.Mix(Look.Soft, Look.Ink, over.X), Look.Accent, lit.X); break;
@@ -271,7 +271,7 @@ namespace Glide
             else
             {
                 bool icon = label.Length == 1 && label[0] >= '\uE000' && label[0] <= '\uF8FF';
-                double size = icon ? (Kind == Kind.Icon ? 14 : Kind == Kind.Tab ? 15 : 18) : Kind == Kind.Icon ? 13 : Kind == Kind.Digit ? 23 : Kind == Kind.Tool ? 17 : Kind == Kind.Tab || Kind == Kind.Choice ? 13 : 26;
+                double size = icon ? (Kind == Kind.Icon ? 14 : Kind == Kind.Tab ? 15 : 18) : Kind == Kind.Icon ? 13 : Kind == Kind.Digit ? 23 : Kind == Kind.Tool ? 17 : Kind == Kind.Notice ? 12.5 : Kind == Kind.Tab || Kind == Kind.Choice ? 13 : 26;
                 Text(dc, Face.Of(icon ? Look.Icons : Look.Font, icon ? FontWeights.Normal : Kind == Kind.Operator || Kind == Kind.Main ? FontWeights.Normal : FontWeights.SemiBold, size), label, ink, 0, h / 2, w, 0.5);
             }
             dc.Pop();

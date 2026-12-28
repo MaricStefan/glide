@@ -9,7 +9,7 @@ $csc = "$fx\csc.exe"
 $bin = "$root\bin"
 New-Item -ItemType Directory -Force $bin | Out-Null
 
-& $csc /nologo /codepage:65001 /out:"$bin\tests.exe" "$root\src\Engine.cs" "$root\tests\EngineTests.cs"
+& $csc /nologo /codepage:65001 /out:"$bin\tests.exe" "$root\src\Engine.cs" "$root\src\Bits.cs" "$root\src\World.cs" "$root\tests\EngineTests.cs"
 if ($LASTEXITCODE) { throw 'The tests do not compile' }
 & "$bin\tests.exe"
 if ($LASTEXITCODE) { throw 'Tests failed' }

@@ -134,14 +134,15 @@ namespace Glide
         }
     }
 
-    public enum Kind { Digit, Tool, Operator, Main, Icon, Tab, Choice, Row, Label }
+    public enum Kind { Digit, Tool, Operator, Main, Icon, Tab, Choice, Row, Label, Small, Base }
 
     /// <summary>A button that gives way when pressed, hops back, and lights up from the point that was touched.</summary>
     public class Key : Button, IMoves
     {
         public readonly Placed Place;
         public Kind Kind; public string Cmd, Hint;
-        string label, sub; bool on, down, viaKeyboard;
+        string label, sub; bool on, down, viaKeyboard, off;
+        public Func<Color> Dot; public double DotSize = 4;      // a colour of its own
         readonly Spring over = new Spring(0), lit = new Spring(0), press = new Spring(1);
         double bloom = 1; Point from;
 
@@ -151,9 +152,12 @@ namespace Glide
             OverridesDefaultStyle = true; FocusVisualStyle = null; Template = null;
             AutomationProperties.SetName(this, name);
             Cursor = Cursors.Arrow;
-            if (kind == Kind.Label) { Focusable = false; IsHitTestVisible = false; }
+            if (Still) { Focusable = false; IsHitTestVisible = false; }
             Place = new Placed(this);
         }
+        bool Still { get { return Kind == Kind.Label || Kind == Kind.Small; } }
+        /// <summary>There, but of no use at the moment.</summary>
+        public bool Off { get { return off; } set { if (off == value) return; off = value; IsEnabled = !value; over.Set(0); InvalidateVisual(); } }
         public string Label { get { return label; } set { if (label == value) return; label = value; InvalidateVisual(); } }
         public string Sub { get { return sub; } set { sub = value; InvalidateVisual(); } }
         public bool On { get { return on; } set { if (on == value) return; on = value; lit.Go(on ? 1 : 0, Feel.Touch); Clock.Wake(this); InvalidateVisual(); } }
@@ -165,7 +169,7 @@ namespace Glide
             bool colours = over.Step(dt) | lit.Step(dt) | press.Step(dt);
             if (bloom < 1) { bloom = Math.Min(1, bloom + dt / 0.42); colours = true; }
             bool m = Place.Step(dt);
-            if (Kind == Kind.Label) IsHitTestVisible = false;
+            if (Still) IsHitTestVisible = false;
             if (colours) InvalidateVisual();
             return m || colours;
         }
@@ -184,7 +188,7 @@ namespace Glide
             if (now) press.Go(0.9, Feel.Touch); else press.Go(over.Target > 0 && Lifts ? 1.035 : 1, Feel.Bounce);
             Clock.Wake(this);
         }
-        bool Lifts { get { return Kind != Kind.Row && Kind != Kind.Choice && Kind != Kind.Tab; } }
+        bool Lifts { get { return Kind != Kind.Row && Kind != Kind.Choice && Kind != Kind.Tab && Kind != Kind.Base; } }
 
         protected override void OnMouseEnter(MouseEventArgs e) { over.Go(1, Feel.Touch); if (!down) press.Go(Lifts ? 1.035 : 1, Feel.Follow); Clock.Wake(this); }
         protected override void OnMouseLeave(MouseEventArgs e) { over.Go(0, Feel.Touch); if (!down) press.Go(1, Feel.Follow); Clock.Wake(this); }
@@ -208,7 +212,7 @@ namespace Glide
 
         protected override void OnRender(DrawingContext dc)
         {
-            double w = ActualWidth, h = ActualHeight, k = press.X, r = Math.Min(h / 2, Kind == Kind.Row || Kind == Kind.Choice ? 13 : Kind == Kind.Icon || Kind == Kind.Tab ? 12 : 18);
+            double w = ActualWidth, h = ActualHeight, k = press.X, r = Math.Min(h / 2, Kind == Kind.Row || Kind == Kind.Choice || Kind == Kind.Base ? 13 : Kind == Kind.Icon || Kind == Kind.Tab ? 12 : 18);
             var box = new Rect(0, 0, w, h);
             dc.PushTransform(new ScaleTransform(k, k, w / 2, h / 2));
 
@@ -219,10 +223,11 @@ namespace Glide
                 case Kind.Tool: fill = Look.Mix(Look.Mix(Look.Well, Look.TileOver, over.X), Look.Accent, lit.X); ink = Look.Mix(ink, Look.OnAccent, lit.X); break;
                 case Kind.Operator: fill = Look.Mix(Look.AccentTile, Look.AccentTileOver, over.X); break;
                 case Kind.Main: fill = Look.Mix(Look.Accent, Color.FromRgb(255, 255, 255), 0.14 * over.X); ink = Look.OnAccent; break;
-                case Kind.Choice: fill = Look.Fade(Look.TileOver, over.X * 0.6 * (1 - lit.X)); ink = Look.Mix(ink, Look.OnAccent, lit.X); break;
+                case Kind.Choice: case Kind.Base: fill = Look.Fade(Look.TileOver, over.X * 0.6 * (1 - lit.X)); ink = Look.Mix(ink, Look.OnAccent, lit.X); break;
                 case Kind.Tab: fill = Look.Fade(Look.Tile, 0); ink = Look.Mix(Look.Soft, Look.Ink, Math.Max(over.X, lit.X)); break;
                 default: fill = Look.Fade(Look.TileOver, over.X); ink = Look.Mix(Look.Mix(Look.Soft, Look.Ink, over.X), Look.Accent, lit.X); break;
             }
+            if (off) ink = Look.Fade(ink, 0.28);
             // Fully clear would let the pointer fall through a layered window.
             dc.DrawRoundedRectangle(Look.Brush(fill), null, box, r, r);
 
@@ -253,11 +258,20 @@ namespace Glide
                 Text(dc, Face.Of(Look.Font, FontWeights.SemiBold, 15), label, ink, 12, h * 0.33, w - 20, 0);
                 Text(dc, Face.Of(Look.Small, FontWeights.Normal, 11.5), sub, Look.Mix(Look.Soft, Look.OnAccent, lit.X), 12, h * 0.71, w - 20, 0);
             }
+            else if (Kind == Kind.Base)
+            {
+                double x = 12;
+                if (Dot != null) { dc.DrawEllipse(Look.Brush(Dot()), DotSize > 4 ? new Pen(Look.Brush(Look.Mix(Look.Rim, Look.OnAccent, lit.X)), 1.5) : null, new Point(12 + DotSize, h / 2), DotSize, DotSize); x = 20 + DotSize * 2; }
+                Face f = Face.Of(Look.Font, FontWeights.SemiBold, 13); double took = label.Length == 0 ? 0 : f[label].Width + 10;
+                if (took > 0) Text(dc, f, label, ink, x, h / 2, took, 0);
+                Text(dc, Face.Of(Look.Small, FontWeights.Normal, 13), sub ?? "", ink, x + took, h / 2, w - x - took - 12, Dot != null ? 0 : 1);
+            }
+            else if (Kind == Kind.Small) Text(dc, Face.Of(Look.Small, FontWeights.Normal, 12), label, Look.Soft, 0, h / 2, w, 0.5);
             else if (Kind == Kind.Label) Text(dc, Face.Of(Look.Font, FontWeights.SemiBold, 14), label, Look.Ink, 0, h / 2, w, 0);
             else
             {
                 bool icon = label.Length == 1 && label[0] >= '\uE000' && label[0] <= '\uF8FF';
-                double size = icon ? (Kind == Kind.Icon ? 14 : 18) : Kind == Kind.Digit ? 23 : Kind == Kind.Tool ? 17 : Kind == Kind.Tab || Kind == Kind.Choice ? 13 : 26;
+                double size = icon ? (Kind == Kind.Icon ? 14 : Kind == Kind.Tab ? 15 : 18) : Kind == Kind.Icon ? 13 : Kind == Kind.Digit ? 23 : Kind == Kind.Tool ? 17 : Kind == Kind.Tab || Kind == Kind.Choice ? 13 : 26;
                 Text(dc, Face.Of(icon ? Look.Icons : Look.Font, icon ? FontWeights.Normal : Kind == Kind.Operator || Kind == Kind.Main ? FontWeights.Normal : FontWeights.SemiBold, size), label, ink, 0, h / 2, w, 0.5);
             }
             dc.Pop();

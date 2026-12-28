@@ -191,6 +191,7 @@ namespace Glide
     class Parser
     {
         readonly List<Tok> t; readonly bool deg; int i;
+        public Num? X;         // what x stands for, when a graph is drawn
         public Parser(List<Tok> tokens, bool degrees) { t = tokens; deg = degrees; }
 
         public static readonly Num Pi = new Num(3.1415926535897932384626433833m);
@@ -242,6 +243,7 @@ namespace Glide
                 if (Now == "!") a = Num.Factorial(a);
                 else if (Now == "²") a = Num.Pow(a, new Num(2m));
                 else if (Now == "³") a = Num.Pow(a, new Num(3m));
+                else if (Now == "⁻¹") a = new Num(1m) / a;
                 else break;
                 pct = false;
             }
@@ -263,6 +265,7 @@ namespace Glide
             }
             if (k.S == "π") { i++; return Pi; }
             if (k.S == "e") { i++; return E; }
+            if (k.S == "x" && X.HasValue) { i++; return X.Value; }
             if (!k.Opens) throw new Incomplete();
             i++;
             Num x = Sum();
@@ -284,8 +287,23 @@ namespace Glide
                 case "√(": return Num.Sqrt(x);
                 case "∛(": return Num.Cbrt(x);
                 case "abs(": return x.Negative ? -x : x;
+                case "floor(": return Whole(x, false);
+                case "ceil(": return Whole(x, true);
+                case "sinh(": return Num.From(Math.Sinh(x.F));
+                case "cosh(": return Num.From(Math.Cosh(x.F));
+                case "tanh(": return Num.From(Math.Tanh(x.F));
+                case "sinh⁻¹(": double a = Math.Abs(x.F); a = Math.Log(a + Math.Sqrt(a * a + 1)); return Num.From(x.Negative ? -a : a);
+                case "cosh⁻¹(": return Num.From(Math.Log(x.F + Math.Sqrt(x.F * x.F - 1)));
+                case "tanh⁻¹(":
+                    if (Math.Abs(x.F) >= 1) throw new CalcError("Not defined");
+                    return Num.From(Math.Log((1 + x.F) / (1 - x.F)) / 2);
             }
             throw new Incomplete();
+        }
+        static Num Whole(Num x, bool up)
+        {
+            if (x.Wide) return Num.From(up ? Math.Ceiling(x.F) : Math.Floor(x.F));
+            return new Num(up ? decimal.Ceiling(x.M) : decimal.Floor(x.M));
         }
         static Num Log(Num x, bool ten)
         {
@@ -329,6 +347,8 @@ namespace Glide
         public string Above = "";
         public readonly List<Entry> History = new List<Entry>();
         public NumberFormatInfo Format;
+        public Num? Memory;
+        static readonly Random dice = new Random();
 
         public Calc() : this(CultureInfo.CurrentCulture.NumberFormat) { }
         public Calc(NumberFormatInfo f) { Format = f; }
@@ -365,6 +385,46 @@ namespace Glide
             while (c.Count > 0 && !c[c.Count - 1].Ends) c.RemoveAt(c.Count - 1);   // "5 +" is 5 for now
             if (c.Count == 0) throw new Incomplete();
             return new Parser(c, Degrees).Run();
+        }
+
+        /// <summary>What is typed as a function of x, or null if that is not finished. Always in radians.</summary>
+        public Func<double, double> Function()
+        {
+            var c = new List<Tok>(toks);
+            while (c.Count > 0 && !c[c.Count - 1].Ends) c.RemoveAt(c.Count - 1);
+            if (c.Count == 0) return null;
+            try { new Parser(c, false) { X = new Num(1.5m) }.Run(); }
+            catch (Incomplete) { return null; } catch (CalcError) { } catch (OverflowException) { }
+            return x =>
+            {
+                try { return new Parser(c, false) { X = Num.From(x) }.Run().F; }
+                catch (CalcError) { return double.NaN; } catch (Incomplete) { return double.NaN; } catch (OverflowException) { return double.NaN; }
+            };
+        }
+        /// <summary>Drops an operator with nothing after it, and closes the brackets.</summary>
+        public void Close()
+        {
+            while (toks.Count > 0 && !AfterValue) toks.RemoveAt(toks.Count - 1);
+            int open = 0;
+            foreach (Tok k in toks) { if (k.Opens) open++; else if (k.S == ")") open--; }
+            for (; open > 0; open--) Add(")");
+        }
+        public List<Tok> Copy() { return new List<Tok>(toks); }
+        public void Load(List<Tok> list) { toks = new List<Tok>(list); fresh = false; Above = ""; Error = null; }
+
+        /// <summary>Memory: MC, MR, M+, M- and MS. False if there is nothing to keep or to bring back.</summary>
+        public bool Remember(string c)
+        {
+            if (c == "MC") { Memory = null; return true; }
+            if (c == "MR") { if (!Memory.HasValue) return false; Insert(Memory.Value); return true; }
+            Num? v = Current;
+            return v.HasValue && Keep(c, v.Value);
+        }
+        public bool Keep(string c, Num v)
+        {
+            Num old = Memory ?? new Num(0m);
+            try { Memory = c == "MS" ? v : c == "M-" ? old - v : old + v; return true; }
+            catch (CalcError e) { Error = e.Message; return false; }
         }
 
         public string Show(Num n, int digits = 15) { return Group(n.Plain(digits)); }
@@ -443,6 +503,10 @@ namespace Glide
                 case "!": return Postfix("!");
                 case "sq": return Postfix("²");
                 case "cube": return Postfix("³");
+                case "inv": return Postfix("⁻¹");
+                case "root": if (!Binary("^")) return false; Add("("); Add("1"); Add("÷"); return true;
+                case "x": StartValue(); Add("x"); return true;
+                case "rand": Insert(new Num(Math.Round((decimal)dice.NextDouble(), 10))); return true;
                 case ".": return Point();
                 case ")":
                     int open = 0;
@@ -457,10 +521,13 @@ namespace Glide
                     if (AfterValue) Add("×");
                     Add("1"); Add("0"); Add("^"); return true;
                 case "(": StartValue(); Add("("); return true;
-                case "sin": case "cos": case "tan": case "ln": case "log": case "abs": StartValue(); Add(c + "("); return true;
+                case "sin": case "cos": case "tan": case "ln": case "log": case "abs": case "floor": case "ceil": case "sinh": case "cosh": case "tanh": StartValue(); Add(c + "("); return true;
                 case "asin": StartValue(); Add("sin⁻¹("); return true;
                 case "acos": StartValue(); Add("cos⁻¹("); return true;
                 case "atan": StartValue(); Add("tan⁻¹("); return true;
+                case "asinh": StartValue(); Add("sinh⁻¹("); return true;
+                case "acosh": StartValue(); Add("cosh⁻¹("); return true;
+                case "atanh": StartValue(); Add("tanh⁻¹("); return true;
                 case "sqrt": StartValue(); Add("√("); return true;
                 case "cbrt": StartValue(); Add("∛("); return true;
             }
@@ -520,7 +587,7 @@ namespace Glide
             Continue();
             // Back over postfixes, then one number, constant or bracket.
             int i = toks.Count - 1;
-            while (i > 0 && (toks[i].S == "%" || toks[i].S == "!" || toks[i].S == "²" || toks[i].S == "³")) i--;
+            while (i > 0 && (toks[i].S == "%" || toks[i].S == "!" || toks[i].S == "²" || toks[i].S == "³" || toks[i].S == "⁻¹")) i--;
             if (toks[i].S == ")")
             {
                 int depth = 0;
@@ -640,20 +707,44 @@ namespace Glide
         {
             return new[] {
                 new Family("Length", 2, 6, new Unit("Millimetre", "mm", 0.001m), new Unit("Centimetre", "cm", 0.01m), new Unit("Metre", "m", 1m), new Unit("Kilometre", "km", 1000m),
-                    new Unit("Inch", "in", 0.0254m), new Unit("Foot", "ft", 0.3048m), new Unit("Mile", "mi", 1609.344m)),
+                    new Unit("Inch", "in", 0.0254m), new Unit("Foot", "ft", 0.3048m), new Unit("Mile", "mi", 1609.344m),
+                    new Unit("Yard", "yd", 0.9144m), new Unit("Nautical mile", "nmi", 1852m), new Unit("Micrometre", "µm", 0.000001m), new Unit("Nanometre", "nm", 0.000000001m)),
                 new Family("Weight", 2, 5, new Unit("Milligram", "mg", 0.000001m), new Unit("Gram", "g", 0.001m), new Unit("Kilogram", "kg", 1m), new Unit("Tonne", "t", 1000m),
-                    new Unit("Ounce", "oz", 0.028349523125m), new Unit("Pound", "lb", 0.45359237m), new Unit("Stone", "st", 6.35029318m)),
+                    new Unit("Ounce", "oz", 0.028349523125m), new Unit("Pound", "lb", 0.45359237m), new Unit("Stone", "st", 6.35029318m),
+                    new Unit("Carat", "ct", 0.0002m), new Unit("Ton (US)", "ton", 907.18474m), new Unit("Ton (UK)", "ton UK", 1016.0469088m)),
                 new Family("Temp", 0, 1, new Unit("Celsius", "°C", 1.8m, 273.15m), new Unit("Fahrenheit", "°F", 1m, 459.67m), new Unit("Kelvin", "K", 1.8m)),
                 new Family("Volume", 1, 5, new Unit("Millilitre", "ml", 0.001m), new Unit("Litre", "l", 1m), new Unit("Cubic metre", "m³", 1000m),
-                    new Unit("Fluid ounce", "fl oz", 0.0295735295625m), new Unit("Cup (US)", "cup", 0.2365882365m), new Unit("Gallon (US)", "gal", 3.785411784m), new Unit("Gallon (UK)", "gal UK", 4.54609m)),
+                    new Unit("Fluid ounce", "fl oz", 0.0295735295625m), new Unit("Cup (US)", "cup", 0.2365882365m), new Unit("Gallon (US)", "gal", 3.785411784m), new Unit("Gallon (UK)", "gal UK", 4.54609m),
+                    new Unit("Teaspoon (US)", "tsp", 0.00492892159375m), new Unit("Tablespoon (US)", "tbsp", 0.01478676478125m), new Unit("Pint (US)", "pt", 0.473176473m), new Unit("Quart (US)", "qt", 0.946352946m), new Unit("Pint (UK)", "pt UK", 0.56826125m), new Unit("Fluid ounce (UK)", "oz UK", 0.0284130625m), new Unit("Cubic inch", "in³", 0.016387064m), new Unit("Cubic foot", "ft³", 28.316846592m)),
                 new Family("Speed", 1, 2, new Unit("Metre / s", "m/s", 3.6m), new Unit("Kilometre / h", "km/h", 1m), new Unit("Mile / h", "mph", 1.609344m), new Unit("Knot", "kn", 1.852m), new Unit("Foot / s", "ft/s", 1.09728m)),
                 new Family("Area", 1, 5, new Unit("Square cm", "cm²", 0.0001m), new Unit("Square metre", "m²", 1m), new Unit("Hectare", "ha", 10000m), new Unit("Square km", "km²", 1000000m),
-                    new Unit("Acre", "ac", 4046.8564224m), new Unit("Square foot", "ft²", 0.09290304m), new Unit("Square mile", "mi²", 2589988.110336m)),
+                    new Unit("Acre", "ac", 4046.8564224m), new Unit("Square foot", "ft²", 0.09290304m), new Unit("Square mile", "mi²", 2589988.110336m),
+                    new Unit("Square mm", "mm²", 0.000001m), new Unit("Square inch", "in²", 0.00064516m), new Unit("Square yard", "yd²", 0.83612736m)),
                 new Family("Data", 3, 6, new Unit("Bit", "bit", 0.125m), new Unit("Byte", "B", 1m), new Unit("Megabyte", "MB", 1000000m), new Unit("Gigabyte", "GB", 1000000000m), new Unit("Terabyte", "TB", 1000000000000m),
-                    new Unit("Mebibyte", "MiB", 1048576m), new Unit("Gibibyte", "GiB", 1073741824m)),
+                    new Unit("Mebibyte", "MiB", 1048576m), new Unit("Gibibyte", "GiB", 1073741824m),
+                    new Unit("Kilobyte", "kB", 1000m), new Unit("Kibibyte", "KiB", 1024m), new Unit("Tebibyte", "TiB", 1099511627776m), new Unit("Petabyte", "PB", 1000000000000000m), new Unit("Megabit", "Mbit", 125000m), new Unit("Gigabit", "Gbit", 125000000m)),
                 new Family("Time", 3, 2, new Unit("Millisecond", "ms", 0.001m), new Unit("Second", "s", 1m), new Unit("Minute", "min", 60m), new Unit("Hour", "h", 3600m), new Unit("Day", "d", 86400m),
-                    new Unit("Week", "wk", 604800m), new Unit("Year", "yr", 31557600m)),
+                    new Unit("Week", "wk", 604800m), new Unit("Year", "yr", 31557600m),
+                    new Unit("Microsecond", "µs", 0.000001m)),
+                new Family("Energy", 1, 3, new Unit("Joule", "J", 1m), new Unit("Kilojoule", "kJ", 1000m), new Unit("Calorie", "cal", 4.184m), new Unit("Kilocalorie", "kcal", 4184m), new Unit("Kilowatt hour", "kWh", 3600000m), new Unit("Electronvolt", "eV", 0.0000000000000000001602176634m), new Unit("BTU", "BTU", 1055.05585262m), new Unit("Foot-pound", "ft·lb", 1.3558179483314004m)),
+                new Family("Power", 1, 2, new Unit("Watt", "W", 1m), new Unit("Kilowatt", "kW", 1000m), new Unit("Horsepower (US)", "hp", 745.69987158227022m), new Unit("Metric hp", "PS", 735.49875m), new Unit("BTU / min", "BTU/min", 17.584264210333333m), new Unit("Foot-pound / min", "ft·lb/min", 0.02259696580552334m)),
+                new Family("Pressure", 2, 4, new Unit("Pascal", "Pa", 1m), new Unit("Kilopascal", "kPa", 1000m), new Unit("Bar", "bar", 100000m), new Unit("Atmosphere", "atm", 101325m), new Unit("Pound / sq inch", "psi", 6894.757293168361m), new Unit("Mm of mercury", "mmHg", 133.322387415m)),
+                new Family("Angle", 0, 1, new Unit("Degree", "°", 1m), new Unit("Radian", "rad", 57.295779513082320876798154814m), new Unit("Gradian", "grad", 0.9m), new Unit("Arcminute", "′", 0.0166666666666666666666666667m), new Unit("Arcsecond", "″", 0.0002777777777777777777777778m)),
+                Money(),
             };
         }
+
+        /// <summary>Worth nothing until there are rates.</summary>
+        static Family Money()
+        {
+            string[] all = ("EUR Euro|USD US dollar|GBP British pound|CHF Swiss franc|JPY Japanese yen|RSD Serbian dinar|AED UAE dirham|ARS Argentine peso|AUD Australian dollar|BAM Bosnian mark|BGN Bulgarian lev|BRL Brazilian real|CAD Canadian dollar|CLP Chilean peso|CNY Chinese yuan|COP Colombian peso|CZK Czech koruna|DKK Danish krone|EGP Egyptian pound|HKD Hong Kong dollar|HUF Hungarian forint|IDR Indonesian rupiah|ILS Israeli shekel|INR Indian rupee|ISK Icelandic króna|KRW South Korean won|MAD Moroccan dirham|MKD Macedonian denar|MXN Mexican peso|MYR Malaysian ringgit|NGN Nigerian naira|NOK Norwegian krone|NZD NZ dollar|PHP Philippine peso|PKR Pakistani rupee|PLN Polish złoty|RON Romanian leu|SAR Saudi riyal|SEK Swedish krona|SGD Singapore dollar|THB Thai baht|TRY Turkish lira|TWD Taiwan dollar|UAH Ukrainian hryvnia|VND Vietnamese dong|ZAR South African rand").Split('|');
+            var u = new Unit[all.Length];
+            for (int i = 0; i < u.Length; i++) u[i] = new Unit(all[i].Substring(4), all[i].Substring(0, 3), 0);
+            string home = "EUR";
+            try { home = RegionInfo.CurrentRegion.ISOCurrencySymbol; } catch (ArgumentException) { }
+            int from = Math.Max(0, Array.FindIndex(u, x => x.Sign == home));
+            return new Family("Currency", from, from == 0 ? 1 : 0, u);
+        }
+        public bool IsMoney { get { return Name == "Currency"; } }
     }
 }

@@ -1,4 +1,4 @@
-// Is there a newer Glide? Asks GitHub about once a day. Downloads and replaces only when told to.
+// Is there a newer Calcmar? Asks GitHub about once a day. Downloads and replaces only when told to.
 using System;
 using System.Globalization;
 using System.IO;
@@ -9,23 +9,41 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 
-namespace Glide
+namespace Calcmar
 {
     public class Release { public string Tag, Digest; public Version Version; public string Name { get { return Tag.TrimStart('v'); } } }
 
+    /// <summary>Where settings are kept. The program was called Glide until 1.1, so what it knew then comes along.</summary>
+    public static class Kept
+    {
+        static string Folder(string name) { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), name); }
+        public static string In(string file) { return Path.Combine(Folder("Calcmar"), file); }
+        public static void FromGlide()
+        {
+            try
+            {
+                if (Directory.Exists(Folder("Calcmar")) || !Directory.Exists(Folder("Glide"))) return;
+                Directory.CreateDirectory(Folder("Calcmar"));
+                foreach (string f in new[] { "settings.txt", "rates.json" })
+                    if (File.Exists(Path.Combine(Folder("Glide"), f))) File.Copy(Path.Combine(Folder("Glide"), f), In(f));
+            }
+            catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+    }
+
     public static class Updates
     {
-        public static string Api = "https://api.github.com/repos/MaricStefan/glide/releases/latest", Files = "https://github.com/MaricStefan/glide/releases/download/";
+        public static string Api = "https://api.github.com/repos/MaricStefan/calcmar/releases/latest", Files = "https://github.com/MaricStefan/calcmar/releases/download/";
         const long Most = 50 * 1024 * 1024;
         static bool busy;
-        static string Store { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Glide", "update.txt"); } }
+        static string Store { get { return Kept.In("update.txt"); } }
         static Version Mine { get { return Assembly.GetExecutingAssembly().GetName().Version; } }
 
-        /// <summary>What GitHub says about the latest release, or null if there is no Glide.exe in it.</summary>
+        /// <summary>What GitHub says about the latest release, or null if there is no Calcmar.exe in it.</summary>
         public static Release Read(string json)
         {
             Match tag = Regex.Match(json ?? "", "\"tag_name\"\\s*:\\s*\"([^\"]{1,30})\"");
-            Match file = Regex.Match(json ?? "", "\"name\"\\s*:\\s*\"Glide\\.exe\"");
+            Match file = Regex.Match(json ?? "", "\"name\"\\s*:\\s*\"Calcmar\\.exe\"");
             if (!tag.Success || !file.Success) return null;
             Match sum = new Regex("\"digest\"\\s*:\\s*\"sha256:([0-9a-fA-F]{64})\"").Match(json, file.Index);
             return Make(tag.Groups[1].Value, sum.Success ? sum.Groups[1].Value : "");
@@ -74,7 +92,7 @@ namespace Glide
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             var q = (HttpWebRequest)WebRequest.Create(url);
-            q.Timeout = q.ReadWriteTimeout = 20000; q.UserAgent = "Glide";
+            q.Timeout = q.ReadWriteTimeout = 20000; q.UserAgent = "Calcmar";
             return q.GetResponse();
         }
 
@@ -86,7 +104,7 @@ namespace Glide
                 string fresh = exe + ".new", old = exe + ".old", wrong = null;
                 try
                 {
-                    using (var a = Ask(Files + r.Tag + "/Glide.exe")) using (var from = a.GetResponseStream()) using (var to = File.Create(fresh))
+                    using (var a = Ask(Files + r.Tag + "/Calcmar.exe")) using (var from = a.GetResponseStream()) using (var to = File.Create(fresh))
                     {
                         var part = new byte[65536]; int n; long all = 0;
                         while ((n = from.Read(part, 0, part.Length)) > 0) { all += n; if (all > Most) throw new InvalidDataException(); to.Write(part, 0, n); }
@@ -105,13 +123,13 @@ namespace Glide
                 done(wrong);
             });
         }
-        /// <summary>The file GitHub has, and really a Glide newer than this one.</summary>
+        /// <summary>The file GitHub has, and really a Calcmar newer than this one.</summary>
         static bool Good(string file, Release r)
         {
             if (r.Digest.Length > 0)
                 using (var h = SHA256.Create()) using (var s = File.OpenRead(file))
                     if (!BitConverter.ToString(h.ComputeHash(s)).Replace("-", "").Equals(r.Digest, StringComparison.OrdinalIgnoreCase)) return false;
-            try { AssemblyName a = AssemblyName.GetAssemblyName(file); return a.Name == "Glide" && a.Version > Mine; }
+            try { AssemblyName a = AssemblyName.GetAssemblyName(file); return a.Name == "Calcmar" && a.Version > Mine; }
             catch (BadImageFormatException) { return false; }
         }
         /// <summary>What an update left behind.</summary>

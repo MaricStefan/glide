@@ -9,7 +9,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 
-namespace Glide
+namespace Calcmar
 {
     /// <summary>A pair of hues the glass is coloured with, instead of the wallpaper.</summary>
     public class Theme

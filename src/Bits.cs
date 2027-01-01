@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
-namespace Glide
+namespace Calcmar
 {
     public class BitCalc
     {

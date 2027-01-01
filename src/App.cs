@@ -14,13 +14,13 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using Microsoft.Win32;
 
-[assembly: AssemblyTitle("Glide")]
-[assembly: AssemblyProduct("Glide")]
+[assembly: AssemblyTitle("Calcmar")]
+[assembly: AssemblyProduct("Calcmar")]
 [assembly: AssemblyDescription("A calculator made of glass")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
-namespace Glide
+namespace Calcmar
 {
     public class Shell : Window, IMoves
     {
@@ -57,7 +57,7 @@ namespace Glide
 
         public Shell()
         {
-            Title = "Glide"; WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ResizeMode = ResizeMode.CanMinimize;
+            Title = "Calcmar"; WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ResizeMode = ResizeMode.CanMinimize;
             Width = Margin0 * 2 + Wide + PadW + Log; Height = Margin0 * 2 + PadH;
             UseLayoutRounding = false; Focusable = true; FocusVisualStyle = null;
             Spring.Still = !SystemParameters.ClientAreaAnimation;
@@ -142,7 +142,7 @@ namespace Glide
             themeTitle = Add(Kind.Label, "Settings", "Settings", null, null);
             notice = Add(Kind.Notice, "", "", null, Update);
             updateKey = Add(Kind.Base, "Check for updates", "", null, () => { checks = !checks; if (checks) LookForUpdate(); else if (!updating) newer = null; Arrange(false); });
-            updateKey.ToolTip = "Asks GitHub once a day. This is Glide " + Assembly.GetExecutingAssembly().GetName().Version.ToString(2);
+            updateKey.ToolTip = "Asks GitHub once a day. This is Calcmar " + Assembly.GetExecutingAssembly().GetName().Version.ToString(2);
             string[] shade = { "Light", "Dark", "Windows" };
             for (int i = 0; i < 3; i++) { int n = i; shades.Add(Add(Kind.Tab, shade[i], n == 2 ? "Light or dark as Windows" : shade[i], null, () => SetShade(n == 0 ? 1 : n == 1 ? 0 : (int?)null))); }
             shades[2].ToolTip = "Light or dark, whichever Windows is";
@@ -389,7 +389,7 @@ namespace Glide
             if (!checks || updating || again) return;
             Updates.Look(r => Dispatcher.BeginInvoke(new Action(() => { if (!checks || updating) return; newer = r; Arrange(false); })));
         }
-        /// <summary>The button was pressed. The new Glide starts once this one has closed and written its settings.</summary>
+        /// <summary>The button was pressed. The new Calcmar starts once this one has closed and written its settings.</summary>
         void Update()
         {
             if (newer == null || updating) return;
@@ -573,7 +573,7 @@ namespace Glide
 
             double room = (Mode == 1 ? PadW + Side : PadW) - 44;
             foreach (Line n in new[] { above, main, below }) n.Resize(PadX + PadW - 22, n == above && newer != null ? PadW - 44 - 130 : room, first);
-            if (newer != null) { notice.Label = updating ? "Updating…" : "Update to " + newer.Name; notice.ToolTip = "Downloads Glide " + newer.Name + " from GitHub and restarts"; notice.Off = updating; AutomationProperties.SetName(notice, notice.Label); notice.Put(new Rect(PadX + In, PadY + 56, 122, 26), 0.1); } else notice.Hide();
+            if (newer != null) { notice.Label = updating ? "Updating…" : "Update to " + newer.Name; notice.ToolTip = "Downloads Calcmar " + newer.Name + " from GitHub and restarts"; notice.Off = updating; AutomationProperties.SetName(notice, notice.Label); notice.Put(new Rect(PadX + In, PadY + 56, 122, 26), 0.1); } else notice.Hide();
 
             double lx = PadX + PadW;
             if (LogOpen) { logTitle.Put(new Rect(lx + 6, PadY + 14, 90, 32), 0.05); logClear.Put(new Rect(r - In - 86, PadY + 16, 28, 28), 0.05); } else { logTitle.Hide(); logClear.Hide(); }
@@ -789,7 +789,7 @@ namespace Glide
             e.Handled = false;
         }
         static void Tap(Key k) { if (k.Off) return; k.Flash(); k.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); }
-        void Use(string cmd)
+        public void Use(string cmd)
         {
             foreach (var list in new[] { science, extra, hex }) foreach (Key k in list) if (k.Cmd == cmd && k.Place.Shown) k.Flash();
             if (cmd == "x" && variable.Place.Shown) variable.Flash();
@@ -834,7 +834,7 @@ namespace Glide
 
         // ---- What is remembered: place, theme, mode ----
 
-        static string SettingsFile { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Glide", "settings.txt"); } }
+        static string SettingsFile { get { return Kept.In("settings.txt"); } }
         public bool Remember = true;
         void LoadSettings()
         {
@@ -883,9 +883,11 @@ namespace Glide
         [STAThread]
         static void Main(string[] args)
         {
+            Kept.FromGlide();
             var app = new Application();
             var w = new Shell();
 #if DEV
+            if (args.Length == 2 && args[0] == "--page") Page.Plan(w, args[1]);
             if (args.Length == 2 && args[0] == "--update") Shots.Update(w, args[1]);
             if (args.Length == 2 && args[0] == "--check") Shots.Check(w, args[1]);
             if (args.Length == 2 && args[0] == "--time") Shots.Time(w, args[1]);

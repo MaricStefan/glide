@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows.Media;
 
-namespace Glide
+namespace Calcmar
 {
     /// <summary>How fast (rad/s) and how damped (1 = no bounce) a movement is.</summary>
     public struct Feel
@@ -74,11 +74,17 @@ namespace Glide
         static TimeSpan last; static bool on;
 #if DEV
         public static readonly List<double> Frames = new List<double>();
+        /// <summary>Time only passes when told to, for taking pictures.</summary>
+        public static bool ByHand;
+        public static void Pass(double dt) { foreach (IMoves m in moving.ToArray()) if (!m.Tick(dt)) moving.Remove(m); }
 #endif
 
         public static void Wake(IMoves m)
         {
             if (!moving.Contains(m)) moving.Add(m);
+#if DEV
+            if (ByHand) return;
+#endif
             if (on) return;
             on = true; last = TimeSpan.Zero;
             CompositionTarget.Rendering += Frame;

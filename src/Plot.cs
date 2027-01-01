@@ -7,7 +7,7 @@ using System.Windows.Automation;
 using System.Windows.Input;
 using System.Windows.Media;
 
-namespace Glide
+namespace Calcmar
 {
     public class Curve { public string Text; public List<Tok> Toks; public Func<double, double> F; }
 

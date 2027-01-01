@@ -1,6 +1,7 @@
-# Builds Glide with the C# compiler that is part of Windows. Nothing to install.
-#   .\build.ps1         tests, then bin\Glide.exe
-#   .\build.ps1 -Dev    also bin\GlideDev.exe, which can photograph itself (--shots <folder>)
+# Builds Calcmar with the C# compiler that is part of Windows. Nothing to install.
+#   .\build.ps1         tests, then bin\Calcmar.exe
+#   .\build.ps1 -Dev    also bin\CalcmarDev.exe, which can photograph itself (--shots <folder>),
+#                       and makes the pictures of the GitHub page (--page docs)
 param([switch]$Dev)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -16,12 +17,15 @@ if ($LASTEXITCODE) { throw 'Tests failed' }
 
 $common = @('/nologo', '/codepage:65001', '/target:winexe', '/optimize+', '/platform:x64', "/win32manifest:$root\res\app.manifest", "/lib:$fx,$fx\WPF",
     '/r:PresentationFramework.dll', '/r:PresentationCore.dll', '/r:WindowsBase.dll', '/r:System.Xaml.dll', '/r:UIAutomationTypes.dll', '/r:UIAutomationProvider.dll')
-if (Test-Path "$root\res\glide.ico") { $common += "/win32icon:$root\res\glide.ico" }
+if (Test-Path "$root\res\calcmar.ico") { $common += "/win32icon:$root\res\calcmar.ico" }
 $src = Get-ChildItem "$root\src\*.cs" | ForEach-Object FullName
 if ($Dev) {
-    & $csc @common /define:DEV /out:"$bin\GlideDev.exe" @src "$root\tests\Shots.cs"
+    & $csc @common /define:DEV /out:"$bin\CalcmarDev.exe" @src "$root\tests\Shots.cs" "$root\tests\Page.cs"
     if ($LASTEXITCODE) { throw 'Build failed' }
 }
+& $csc @common /out:"$bin\Calcmar.exe" @src
+if ($LASTEXITCODE) { throw 'Build failed' }
+# Glide 1.1 only takes an update that is called Glide, so every release carries the same program under that name too.
 & $csc @common /out:"$bin\Glide.exe" @src
 if ($LASTEXITCODE) { throw 'Build failed' }
-Get-Item "$bin\Glide.exe" | Select-Object FullName, Length
+Get-Item "$bin\Calcmar.exe", "$bin\Glide.exe" | Select-Object FullName, Length

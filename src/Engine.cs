@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
-namespace Glide
+namespace Calcmar
 {
     /// <summary>Something to tell the person, such as a division by zero.</summary>
     public class CalcError : Exception { public CalcError(string m) : base(m) { } }

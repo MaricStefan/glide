@@ -8,7 +8,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 
-namespace Glide
+namespace Calcmar
 {
     /// <summary>Rates by exchangerate-api.com, once a day at most. Asked for only when currencies are opened; nothing about the person is sent.</summary>
     public static class Rates
@@ -17,7 +17,7 @@ namespace Glide
         public static DateTime? Day;         // when these rates were made
         public static bool Busy, Failed;
         static DateTime tried = DateTime.MinValue;
-        static string Store { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Glide", "rates.json"); } }
+        static string Store { get { return Kept.In("rates.json"); } }
 
         /// <summary>Takes over what the service answered. False, and nothing changed, if that is not a list of rates.</summary>
         public static bool Apply(string json, Family money)
@@ -51,7 +51,7 @@ namespace Glide
                 {
                     ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
                     var q = (HttpWebRequest)WebRequest.Create(Url);
-                    q.Timeout = q.ReadWriteTimeout = 10000; q.UserAgent = "Glide";
+                    q.Timeout = q.ReadWriteTimeout = 10000; q.UserAgent = "Calcmar";
                     using (var a = q.GetResponse()) using (var r = new StreamReader(a.GetResponseStream(), Encoding.UTF8)) json = r.ReadToEnd();
                 }
                 catch (Exception) { json = null; }      // offline, or the service is: the old rates stay

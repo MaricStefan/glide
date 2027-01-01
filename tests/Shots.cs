@@ -1,4 +1,4 @@
-// Lets the program use itself and take pictures while it moves. Only in GlideDev.exe.
+// Lets the program use itself and take pictures while it moves. Only in CalcmarDev.exe.
 using System;
 using System.IO;
 using System.Windows;
@@ -6,7 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
-namespace Glide
+namespace Calcmar
 {
     static class Shots
     {

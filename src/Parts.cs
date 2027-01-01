@@ -9,7 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 
-namespace Glide
+namespace Calcmar
 {
     /// <summary>Outlines of characters, drawn once and kept, so they can grow and move smoothly.</summary>
     public class Face

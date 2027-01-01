@@ -1,4 +1,4 @@
-# Draws res\glide.ico: a glass tile with four keys, the last one lit.
+# Draws res\calcmar.ico: a glass tile with four keys, the last one lit.
 Add-Type -AssemblyName System.Drawing
 function New-Round($x, $y, $w, $h, $r) {
     $p = New-Object Drawing.Drawing2D.GraphicsPath; $d = $r * 2
@@ -18,4 +18,4 @@ $out = New-Object IO.MemoryStream; $w = New-Object IO.BinaryWriter $out
 $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]$pngs.Count); $at = 6 + 16 * $pngs.Count
 foreach ($p in $pngs) { $w.Write([byte]($p.N % 256)); $w.Write([byte]($p.N % 256)); $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]32); $w.Write([uint32]$p.Bytes.Length); $w.Write([uint32]$at); $at += $p.Bytes.Length }
 foreach ($p in $pngs) { $w.Write([byte[]]$p.Bytes) }
-[IO.File]::WriteAllBytes("$PSScriptRoot\..\res\glide.ico", $out.ToArray())
+[IO.File]::WriteAllBytes("$PSScriptRoot\..\res\calcmar.ico", $out.ToArray())

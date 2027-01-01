@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/logo.svg" width="96" alt="Calcmar logo"></p>
+<p align="center"><img src="docs/logo.png" width="96" alt="Calcmar logo"></p>
 
 <h1 align="center">Calcmar</h1>
 
@@ -29,7 +29,7 @@ For Windows 11 on x64 · [All releases](https://github.com/MaricStefan/calcmar/r
 
 <table align="center">
   <tr>
-    <td align="center" width="25%"><h3>145 KB</h3>the whole program<br><sub>one file</sub></td>
+    <td align="center" width="25%"><h3>283 KB</h3>the whole program<br><sub>one file</sub></td>
     <td align="center" width="25%"><h3>6</h3>modes in one window<br><sub>from sums to graphs</sub></td>
     <td align="center" width="25%"><h3>1,134</h3>checks on every build<br><sub>0.1 + 0.2 is 0.3 here</sub></td>
     <td align="center" width="25%"><h3>0</h3>ads, accounts or tracking<br><sub>free and open source</sub></td>
